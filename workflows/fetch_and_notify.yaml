@@ -1,0 +1,38 @@
+name: Fetch API Data and Notify
+
+variables:
+  api_url: "https://jsonplaceholder.typicode.com/todos/1"
+  notify_url: "https://webhook.site/your-unique-id"
+
+steps:
+  - name: fetch_todo
+    type: http_request
+    output_key: todo
+    config:
+      method: GET
+      url: "{{ api_url }}"
+      timeout: 10
+
+  - name: extract_title
+    type: transform
+    output_key: title
+    config:
+      mode: extract
+      path: todo.title
+
+  - name: build_message
+    type: transform
+    output_key: message
+    config:
+      mode: template
+      template: "Task fetched: {{ title }} (completed: {{ todo.completed }})"
+
+  - name: send_notification
+    type: notify
+    on_failure: continue
+    config:
+      channel: webhook
+      url: "{{ notify_url }}"
+      payload:
+        text: "{{ message }}"
+        source: python-workflow-engine
