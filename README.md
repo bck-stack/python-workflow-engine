@@ -18,7 +18,10 @@ python-workflow-engine/
 ├── engine.py               # Core engine
 ├── workflows/
 │   └── fetch_and_notify.yaml  # Example workflow
+├── tests/
+│   └── test_engine.py      # pytest suite
 ├── requirements.txt
+├── requirements-dev.txt
 └── .env.example
 ```
 
@@ -40,7 +43,12 @@ python engine.py fetch_and_notify --var api_url=https://api.example.com/data
 
 # Specify custom workflows directory
 python engine.py my_workflow --workflows-dir /path/to/workflows
+
+# Check a workflow file without running it
+python engine.py fetch_and_notify --validate
 ```
+
+Variables passed with `--var` override the defaults in the YAML `variables` block.
 
 ## Workflow YAML Format
 
@@ -81,8 +89,39 @@ steps:
 | Type | Description |
 |---|---|
 | `http_request` | HTTP GET/POST/PUT/DELETE with headers and body |
-| `transform` | Extract a key, render a template, or eval an expression |
+| `transform` | Extract a key path, render a template, or evaluate a safe expression |
 | `notify` | Send email (`channel: email`) or webhook (`channel: webhook`) |
+
+### Transform modes
+
+| Mode | Config | Example |
+|---|---|---|
+| `extract` | `path` (dotted, list indexes allowed), optional `default` | `path: response.items.0.id` |
+| `template` | `template` (Jinja2, sandboxed) | `template: "Hello {{ name }}"` |
+| `expression` | `expression` | `expression: "total * 1.2 if vat else total"` |
+
+Expressions run in a restricted evaluator (no `eval`): literals, arithmetic, comparisons,
+`and`/`or`/`not`, `x if c else y`, indexing and the functions `len str int float bool round abs min max sum sorted lower upper`.
+Attribute access, imports, lambdas and comprehensions are rejected.
+
+### Step options
+
+| Key | Default | Description |
+|---|---|---|
+| `output_key` | – | Store the step result in the context under this name |
+| `on_failure` | `abort` | `abort` stops the workflow, `continue` moves on |
+| `retries` | `0` | Extra attempts for transient errors (exponential backoff) |
+| `retry_delay` | `1.0` | First backoff delay in seconds |
+| `when` | – | Expression; the step is skipped when it is false |
+
+The workflow file is validated before any step runs (unknown step types, duplicate names, bad `on_failure` values).
+
+## Tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest -q
+```
 
 ## Example Output
 
